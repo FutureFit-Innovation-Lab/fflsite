@@ -1,0 +1,29 @@
+{% extends 'FutureApp/base.html' %}
+{% block content %}
+{% include 'FutureApp/partials/shop_styles.html' %}
+{{ cart_json|json_script:"cart-initial" }}
+
+<main class="ffl-shop">
+  <h1 class="page-title">My cart</h1>
+
+  <div class="shop-empty" data-cart-empty {% if cart_json.items %}hidden{% endif %}>
+    <h2>Your cart is empty</h2>
+    <p><a href="{% url 'store' %}" style="text-decoration:underline">Continue shopping</a></p>
+  </div>
+
+  <div class="cart-layout" data-cart-filled {% if not cart_json.items %}hidden{% endif %}>
+    <div>
+      <p class="cd-error" role="alert" data-cart-error></p>
+      <ul class="cart-lines" data-cart-page-lines></ul>
+      <p style="margin-top:20px"><a href="{% url 'store' %}" style="text-decoration:underline">&larr; Continue shopping</a></p>
+    </div>
+    <aside class="summary-card" aria-labelledby="summary-title">
+      <h2 id="summary-title">Order summary</h2>
+      <div class="summary-row"><span>Subtotal (<span data-cart-count-text></span>)</span><span data-cart-total></span></div>
+      <div class="summary-row summary-row--total"><span>Estimated total</span><span data-cart-total></span></div>
+      <p class="summary-note">Taxes and shipping are calculated at checkout.</p>
+      <a class="btn-gold" href="{% url 'checkout' %}">Checkout</a>
+    </aside>
+  </div>
+</main>
+{% endblock %}

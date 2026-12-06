@@ -1,0 +1,41 @@
+{% extends 'FutureApp/base.html' %}
+{% load store_extras %}
+{% block content %}
+{% include 'FutureApp/partials/shop_styles.html' %}
+
+<main class="ffl-shop">
+  <nav class="shop-crumbs" aria-label="Breadcrumb">
+    <a href="{% url 'cart' %}">Cart</a><span aria-hidden="true">/</span><span>Checkout</span>
+  </nav>
+  <h1 class="page-title">Checkout</h1>
+
+  <div class="cart-layout">
+    <form method="post" class="checkout-form" novalidate>
+      {% csrf_token %}
+      <p style="margin:0 0 22px;color:#555">Enter your details and our team will contact you to confirm delivery and payment.</p>
+      {% if form.non_field_errors %}<div class="field-error" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="field-error" role="alert">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn-gold">Place order</button>
+    </form>
+
+    <aside class="summary-card" aria-labelledby="summary-title">
+      <h2 id="summary-title">Order summary</h2>
+      {% for product, qty, line in lines %}
+        <div class="summary-item">
+          {% if product.image %}<img src="{{ product.image.url }}" alt="">{% endif %}
+          <div>{{ product.name }}<small>Qty {{ qty }} &times; {{ product.price|naira }}</small></div>
+          <span>{{ line|naira }}</span>
+        </div>
+      {% endfor %}
+      <div class="summary-row summary-row--total"><span>Total</span><span>{{ total|naira }}</span></div>
+      <p class="summary-note">Shipping is confirmed when we contact you.</p>
+    </aside>
+  </div>
+</main>
+{% endblock %}

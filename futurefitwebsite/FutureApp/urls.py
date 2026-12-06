@@ -13,6 +13,13 @@ urlpatterns = [
     path('energy-solution/', views.energy_solution_view, name='energy_solution_view'),
     
     path('store/', views.store_view, name='store'),
+    path('cart/', views.cart_page, name='cart'),
+    path('cart/data/', views.cart_data, name='cart_data'),
+    path('cart/add/<int:item_id>/', views.add_to_cart, name='add_to_cart'),
+    path('cart/update/<int:item_id>/', views.update_cart, name='update_cart'),
+    path('cart/remove/<int:item_id>/', views.remove_from_cart, name='remove_from_cart'),
+    path('checkout/', views.checkout, name='checkout'),
+    path('checkout/complete/', views.order_complete, name='order_complete'),
     path('news/', views.news_update_view, name='news_update'), 
     path('news/<slug:slug>/', views.news_detail_view, name='news_detail'), 
     path('contact/', contact_view.as_view(), name='contact'),

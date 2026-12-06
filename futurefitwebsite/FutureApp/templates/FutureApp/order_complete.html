@@ -1,0 +1,21 @@
+{% extends 'FutureApp/base.html' %}
+{% load store_extras %}
+{% block content %}
+{% include 'FutureApp/partials/shop_styles.html' %}
+
+<main class="ffl-shop" style="max-width:640px">
+  <div class="summary-card" style="text-align:center;padding:40px 28px">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#18660E" stroke-width="1.6" aria-hidden="true" style="margin:0 auto 12px"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+    <h1 class="page-title" style="margin-bottom:10px">Thank you, {{ order.full_name }}!</h1>
+    <p>Your order <strong>#{{ order.pk }}</strong> has been received. We'll contact you at {{ order.phone }} or {{ order.email }} to confirm delivery and payment.</p>
+  </div>
+  <div class="summary-card" style="margin-top:20px">
+    <h2>Order details</h2>
+    {% for line in order.items.all %}
+      <div class="summary-row"><span>{{ line.quantity }} &times; {{ line.product_name }}</span><span>{{ line.line_total|naira }}</span></div>
+    {% endfor %}
+    <div class="summary-row summary-row--total"><span>Total</span><span>{{ order.total|naira }}</span></div>
+  </div>
+  <p style="text-align:center;margin-top:24px"><a href="{% url 'store' %}" style="text-decoration:underline">Continue shopping</a></p>
+</main>
+{% endblock %}

@@ -6,7 +6,15 @@ from django.http import JsonResponse
 from django.contrib import messages
 from django.views.generic.edit import FormView
 from django.urls import reverse_lazy
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
+from django.views.decorators.http import require_GET, require_POST
+from django.db import transaction
+from decimal import Decimal
+from .models import Order, OrderItem
+from .forms import CheckoutForm
+from .cart import Cart, parse_quantity
+
+
 def home_view(request):
     if request.method == 'POST':
         form = NewsletterSubscriptionForm(request.POST)
@@ -67,8 +75,6 @@ def energy_solution_view(request):
 
 
 
-def store_view(request):
-    return render(request, 'FutureApp/store.html')
 
 
 def news_update_view(request):
@@ -124,44 +130,88 @@ def newsletter_subscribe_view(request):
 
 
 def store_view(request):
-    items = Store.objects.all()
+    items = Store.objects.prefetch_related('images')
     return render(request, 'FutureApp/store.html', {'items': items})
+
 
 def store_detail(request, slug=None, pk=None):
     if slug:
-        item = get_object_or_404(Store, slug=slug)
-    elif pk:
-        item = get_object_or_404(Store, pk=pk)
+        item = get_object_or_404(Store.objects.prefetch_related('images'), slug=slug)
     else:
-        return render(request, '404.html', status=404)
-
+        item = get_object_or_404(Store.objects.prefetch_related('images'), pk=pk)
     return render(request, 'FutureApp/store_detail.html', {'item': item})
 
 
+# ---------- Cart ----------
 
+@require_GET
+def cart_data(request):
+    return JsonResponse(Cart(request).as_dict())
+
+
+@require_POST
 def add_to_cart(request, item_id):
+    item = get_object_or_404(Store, pk=item_id)
+    quantity = max(1, parse_quantity(request.POST.get('quantity'), 1))
+    cart = Cart(request)
+    cart.add(item, quantity)
+    return JsonResponse(cart.as_dict())
+
+
+@require_POST
+def update_cart(request, item_id):
+    cart = Cart(request)
+    cart.set(item_id, parse_quantity(request.POST.get('quantity'), 0))
+    return JsonResponse(cart.as_dict())
+
+
+@require_POST
+def remove_from_cart(request, item_id):
+    cart = Cart(request)
+    cart.remove(item_id)
+    return JsonResponse(cart.as_dict())
+
+
+def cart_page(request):
+    return render(request, 'FutureApp/cart.html', {'cart_json': Cart(request).as_dict()})
+
+
+def checkout(request):
+    cart = Cart(request)
+    lines = cart.lines()
+    if not lines:
+        return redirect('cart')
+
     if request.method == 'POST':
-        item = get_object_or_404(Store, id=item_id)
-        quantity = int(request.POST.get('quantity', 1))
-        cart = request.session.get('cart', {})
-        item_key = str(item_id)
+        form = CheckoutForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                order = form.save(commit=False)
+                order.total = sum((line for _, _, line in lines), Decimal('0'))
+                order.save()
+                OrderItem.objects.bulk_create([
+                    OrderItem(order=order, product=p, product_name=p.name, price=p.price, quantity=qty)
+                    for p, qty, _ in lines
+                ])
+            cart.clear()
+            request.session['last_order_id'] = order.pk
+            return redirect('order_complete')
+    else:
+        form = CheckoutForm()
 
-        if item_key in cart:
-            cart[item_key]['quantity'] += quantity
-        else:
-            cart[item_key] = {
-                'name': item.name,
-                'price': float(item.price),
-                'quantity': quantity,
-            }
+    return render(request, 'FutureApp/checkout.html', {
+        'form': form,
+        'lines': lines,
+        'total': sum((line for _, _, line in lines), Decimal('0')),
+    })
 
-        request.session['cart'] = cart
 
-        return JsonResponse({
-            'name': item.name,
-            'price': float(item.price),
-            'quantity': cart[item_key]['quantity'],
-        })
+def order_complete(request):
+    order_id = request.session.get('last_order_id')
+    if not order_id:
+        return redirect('store')
+    order = get_object_or_404(Order.objects.prefetch_related('items'), pk=order_id)
+    return render(request, 'FutureApp/order_complete.html', {'order': order})
 
 
 

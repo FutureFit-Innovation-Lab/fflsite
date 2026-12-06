@@ -67,3 +67,23 @@ class ProgramApplicationForm(forms.ModelForm):
 
 
 
+
+
+class CheckoutForm(forms.ModelForm):
+    class Meta:
+        from .models import Order
+        model = Order
+        fields = ['full_name', 'email', 'phone', 'address', 'note']
+        widgets = {
+            'full_name': forms.TextInput(attrs={'autocomplete': 'name'}),
+            'email': forms.EmailInput(attrs={'autocomplete': 'email'}),
+            'phone': forms.TextInput(attrs={'autocomplete': 'tel'}),
+            'address': forms.Textarea(attrs={'rows': 3, 'autocomplete': 'street-address'}),
+            'note': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Anything we should know? (optional)'}),
+        }
+        labels = {
+            'full_name': 'Full name',
+            'phone': 'Phone number',
+            'address': 'Delivery address',
+            'note': 'Order note',
+        }

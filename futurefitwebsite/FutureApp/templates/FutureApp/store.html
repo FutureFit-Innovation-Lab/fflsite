@@ -1,28 +1,50 @@
 {% extends 'FutureApp/base.html' %}
-{% load static %}
+{% load static store_extras %}
 {% block content %}
-<div>
-  {% for item in items %}
-    <div style="margin-bottom: 20px;">
-      {% if item.slug %}
-        <h2>
-          <a href="{% url 'store_detail' item.slug %}">{{ item.name }}</a>
-        </h2>
-      {% else %}
-        <h2>{{ item.name }}</h2>
-      {% endif %}
-      
-      {% if item.image %}
-        <img src="{{ item.image.url }}" alt="{{ item.name }}" style="max-width:200px;">
-      {% else %}
-        <img src="{% static 'images/default.jpg' %}" alt="Default Image" style="max-width:200px;">
-      {% endif %}
-      
-      <p>{{ item.description|truncatewords:20 }}</p>
-      <p><strong>${{ item.price }}</strong></p>
+{% include 'FutureApp/partials/shop_styles.html' %}
+
+<main class="ffl-shop">
+  <section class="shop-hero">
+    <div class="shop-hero__text">
+      <h1>Explore our new collections</h1>
+      <p>Dive into our latest collection of cutting-edge electronics components and elevate your tech game today</p>
     </div>
-  {% endfor %}
-</div>
-<!-- Bootstrap JS Bundle with Popper -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <div class="shop-hero__media">
+      <img src="{% static 'images/component.jpg' %}" alt="Electronics development board on a workbench">
+    </div>
+  </section>
+
+  {% if items %}
+    <ul class="shop-grid">
+      {% for item in items %}
+        {% with gallery=item.gallery %}
+        <li>
+          <a href="{{ item.get_absolute_url }}" class="product-card__link">
+            <div class="product-card__media">
+              {% if gallery %}
+                <img src="{{ gallery.0.url }}" alt="{{ item.name }}" class="product-card__img" loading="lazy">
+                {% if gallery|length > 1 %}
+                  <img src="{{ gallery.1.url }}" alt="" class="product-card__img product-card__img--alt" loading="lazy">
+                {% endif %}
+              {% endif %}
+              {% if item.badge %}<span class="product-badge">{{ item.badge }}</span>{% endif %}
+            </div>
+            <h2 class="product-card__name">{{ item.name }}</h2>
+            <p class="product-card__price">
+              {% if item.on_sale %}<s aria-label="Was {{ item.old_price|naira }}">{{ item.old_price|naira }}</s>{% endif %}
+              <span>{{ item.price|naira }}</span>
+            </p>
+            <span class="product-card__cta" aria-hidden="true">View details</span>
+          </a>
+        </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="shop-empty">
+      <h2>New products are on the way</h2>
+      <p>Check back soon, or <a href="{% url 'contact' %}" style="text-decoration:underline">contact us</a> for what you need.</p>
+    </div>
+  {% endif %}
+</main>
 {% endblock %}

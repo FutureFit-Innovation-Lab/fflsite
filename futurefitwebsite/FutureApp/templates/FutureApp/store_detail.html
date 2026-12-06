@@ -1,59 +1,120 @@
 {% extends 'FutureApp/base.html' %}
-{% load static %}
+{% load static store_extras %}
 {% block content %}
+{% include 'FutureApp/partials/shop_styles.html' %}
 
+{% with gallery=item.gallery %}
+<main class="ffl-shop">
+  <nav class="shop-crumbs" aria-label="Breadcrumb">
+    <a href="{% url 'store' %}">Store</a><span aria-hidden="true">/</span><span>{{ item.name }}</span>
+  </nav>
 
-<h1>{{ item.name }}</h1>
-<img src="{{ item.image.url }}" alt="{{ item.name }}" style="max-width:400px;" id="item-image">
-<p>{{ item.description }}</p>
-<p><strong>Price: $<span id="item-price">{{ item.price }}</span></strong></p>
+  <div class="product-layout">
+    <section class="product-gallery" aria-label="Product images">
+      <div class="product-gallery__stage">
+        {% if gallery %}
+          <img id="gallery-main" src="{{ gallery.0.url }}" alt="{{ item.name }}">
+        {% endif %}
+        {% if item.badge %}<span class="product-badge">{{ item.badge }}</span>{% endif %}
+        {% if gallery|length > 1 %}
+          <button type="button" class="gallery-arrow gallery-arrow--prev" data-gallery-step="-1" aria-label="Previous image">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button type="button" class="gallery-arrow gallery-arrow--next" data-gallery-step="1" aria-label="Next image">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        {% endif %}
+      </div>
+      {% if gallery|length > 1 %}
+        <div class="product-gallery__thumbs">
+          {% for img in gallery %}
+            <button type="button" class="gallery-thumb" data-gallery-index="{{ forloop.counter0 }}" data-src="{{ img.url }}"
+                    aria-label="Show image {{ forloop.counter }} of {{ gallery|length }}" {% if forloop.first %}aria-current="true"{% endif %}>
+              <img src="{{ img.url }}" alt="" loading="lazy">
+            </button>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
 
-<form id="add-to-cart-form">
-    {% csrf_token %}
-    <label for="quantity">Quantity:</label>
-    <input type="number" name="quantity" id="quantity" value="1" min="1">
-    <button type="submit">Add to Cart</button>
-</form>
+    <section class="product-info">
+      <h1>{{ item.name }}</h1>
+      <p class="product-price">
+        {% if item.on_sale %}<s aria-label="Was {{ item.old_price|naira }}">{{ item.old_price|naira }}</s>{% endif %}
+        <span>{{ item.price|naira }}</span>
+      </p>
 
-<!-- Modal -->
-<div id="cart-modal" style="display:none; position:fixed; top:30%; left:30%; background:#fff; border:1px solid #ccc; padding:20px; z-index:1000;">
-    <h2>Item added to cart</h2>
-    <img id="modal-image" src="" style="max-width:150px;">
-    <p>Price: $<span id="modal-price"></span></p>
-    <p>Quantity: <span id="modal-quantity"></span></p>
-    <button onclick="document.getElementById('cart-modal').style.display='none';">Close</button>
-</div>
+      <form id="add-to-cart-form" action="{% url 'add_to_cart' item.id %}" method="post" novalidate>
+        {% csrf_token %}
+        <label class="qty-label" for="quantity">Quantity <span aria-hidden="true">*</span></label>
+        <div class="qty-stepper" data-stepper>
+          <button type="button" data-step="-1" aria-label="Decrease quantity">&minus;</button>
+          <input type="number" id="quantity" name="quantity" value="1" min="1" max="99" inputmode="numeric" required>
+          <button type="button" data-step="1" aria-label="Increase quantity">+</button>
+        </div>
+        <button type="submit" class="btn-gold">Add to Cart</button>
+        <p class="cart-feedback" role="status" aria-live="polite"></p>
+      </form>
 
+    </section>
 
-
+    <section class="product-description">
+      {{ item.description|linebreaks }}
+    </section>
+  </div>
+</main>
+{% endwith %}
 
 <script>
-document.getElementById('add-to-cart-form').addEventListener('submit', function(e) {
+(function () {
+  // Gallery
+  var main = document.getElementById('gallery-main');
+  var thumbs = Array.prototype.slice.call(document.querySelectorAll('.gallery-thumb'));
+  var current = 0;
+  function show(i) {
+    if (!thumbs.length || !main) return;
+    current = (i + thumbs.length) % thumbs.length;
+    main.src = thumbs[current].dataset.src;
+    thumbs.forEach(function (t, n) { t.setAttribute('aria-current', n === current ? 'true' : 'false'); });
+  }
+  thumbs.forEach(function (t) {
+    t.addEventListener('click', function () { show(parseInt(t.dataset.galleryIndex, 10)); });
+  });
+  document.querySelectorAll('[data-gallery-step]').forEach(function (b) {
+    b.addEventListener('click', function () { show(current + parseInt(b.dataset.galleryStep, 10)); });
+  });
+
+  // Quantity stepper
+  var input = document.getElementById('quantity');
+  var minus = document.querySelector('[data-stepper] [data-step="-1"]');
+  var plus = document.querySelector('[data-stepper] [data-step="1"]');
+  function clamp() {
+    var v = parseInt(input.value, 10);
+    if (isNaN(v) || v < 1) v = 1;
+    if (v > 99) v = 99;
+    input.value = v;
+    minus.disabled = v <= 1;
+    plus.disabled = v >= 99;
+    return v;
+  }
+  minus.addEventListener('click', function () { input.value = clamp() - 1; clamp(); });
+  plus.addEventListener('click', function () { input.value = clamp() + 1; clamp(); });
+  input.addEventListener('change', clamp);
+  clamp();
+
+  // Add to cart
+  var form = document.getElementById('add-to-cart-form');
+  var feedback = form.querySelector('.cart-feedback');
+  var submit = form.querySelector('[type=submit]');
+  form.addEventListener('submit', function (e) {
     e.preventDefault();
-
-    const quantity = document.getElementById('quantity').value;
-    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-
-    fetch("{% url 'add_to_cart' item.id %}", {
-        method: 'POST',
-        headers: {
-            'X-CSRFToken': csrfToken,
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-            'quantity': quantity
-        })
-    })
-    .then(response => response.json())
-    .then(data => {
-        // Populate modal
-        document.getElementById('modal-image').src = document.getElementById('item-image').src;
-        document.getElementById('modal-price').textContent = data.price;
-        document.getElementById('modal-quantity').textContent = data.quantity;
-        document.getElementById('cart-modal').style.display = 'block';
-    });
-});
+    feedback.textContent = '';
+    submit.disabled = true;
+    window.FFLCart.add({{ item.id }}, clamp())
+      .then(function () { window.FFLCart.open(); })
+      .catch(function () { feedback.textContent = 'Could not add to cart. Please try again.'; })
+      .finally(function () { submit.disabled = false; });
+  });
+})();
 </script>
-<!-- Bootstrap JS Bundle with Popper -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
 {% endblock %}

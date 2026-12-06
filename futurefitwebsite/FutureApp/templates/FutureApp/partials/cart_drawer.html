@@ -1,0 +1,264 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Nav cart button */
+  .nav-cart {
+    position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px;
+    margin-right: 12px; border: 0; background: transparent; color: #238F4C; cursor: pointer;
+  }
+  .nav-cart:hover { color: #18660E; }
+  .nav-cart:focus-visible { outline: 2px solid #18660E; outline-offset: 2px; border-radius: 6px; }
+  .nav-cart__count {
+    position: absolute; top: 2px; right: 0; min-width: 19px; height: 19px; padding: 0 5px;
+    border-radius: 10px; background: #9a6c00; color: #fff; font: 600 11px/19px 'Quicksand', Arial, sans-serif; text-align: center;
+  }
+  .nav-cart__count[hidden] { display: none; }
+
+  /* Drawer */
+  .cd-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1990;
+    opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility .25s;
+  }
+  .cart-drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 2000; width: min(480px, 100vw);
+    background: #fff; display: flex; flex-direction: column; padding: 0 26px;
+    font-family: 'Quicksand', Arial, sans-serif; color: #1d1d1d;
+    transform: translateX(100%); visibility: hidden; transition: transform .3s ease, visibility .3s;
+    box-shadow: -6px 0 24px rgba(0,0,0,.12);
+  }
+  .cart-open .cd-overlay { opacity: 1; visibility: visible; }
+  .cart-open .cart-drawer { transform: none; visibility: visible; }
+  .cart-open { overflow: hidden; }
+  .cd-header { display: flex; align-items: center; justify-content: space-between; padding: 26px 0 22px; border-bottom: 1px solid #cfcfcf; }
+  .cart-drawer .cd-title { font: 400 24px 'Quicksand', Arial, sans-serif; color: #1d1d1d; margin: 0; }
+  .cd-title small { font-size: 17px; }
+  .cd-close, .cd-remove { border: 0; background: transparent; cursor: pointer; color: #1d1d1d; padding: 6px; display: grid; place-items: center; }
+  .cd-remove:hover { color: #b42318; }
+  .cd-close:focus-visible, .cd-remove:focus-visible, .cd-stepper button:focus-visible, .cart-drawer a:focus-visible {
+    outline: 2px solid #0e2a26; outline-offset: 2px;
+  }
+  .cd-body { flex: 1; overflow-y: auto; padding: 24px 0; }
+  .cd-lines { list-style: none; margin: 0; padding: 0; }
+  .cd-line { display: grid; grid-template-columns: 96px minmax(0,1fr) auto; gap: 6px 18px; margin-bottom: 26px; }
+  .cd-line > a:first-child { grid-row: span 2; }
+  .cd-line img { width: 96px; height: 76px; object-fit: cover; background: #f3f3f3; }
+  .cd-line__name { font-size: 18px; color: #1d1d1d !important; text-decoration: none; line-height: 1.3; }
+  .cd-line__name:hover { text-decoration: underline; }
+  .cd-line__total { align-self: center; justify-self: end; font-size: 17px; white-space: nowrap; }
+  .cd-line .cd-remove { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; }
+  .cd-stepper {
+    display: inline-flex; align-items: center; height: 40px; border: 1px solid #8a8a8a; background: #fff; justify-self: start;
+  }
+  .cd-stepper button {
+    width: 34px; height: 100%; border: 0; background: transparent; cursor: pointer;
+    font-size: 20px; line-height: 1; color: #1d1d1d; display: grid; place-items: center;
+  }
+  .cd-stepper button:disabled { color: #c8c8c8; cursor: default; }
+  .cd-stepper span { min-width: 26px; text-align: center; font-size: 16px; }
+  .cd-empty { text-align: center; padding: 60px 10px; }
+  .cd-empty p { font-size: 18px; margin-bottom: 18px; }
+  .cd-empty a { color: #9a6c00; text-decoration: underline; font-size: 16px; }
+  .cd-footer { border-top: 1px solid #cfcfcf; padding: 22px 0 24px; }
+  .cd-total { display: flex; justify-content: space-between; font-size: 22px; }
+  .cd-note { font-size: 14px; color: #6b6b6b; margin: 6px 0 22px; }
+  .cd-btn {
+    display: flex; align-items: center; justify-content: center; min-height: 50px; width: 100%;
+    font: 500 18px 'Quicksand', Arial, sans-serif; text-decoration: none !important; margin-bottom: 14px;
+    transition: background-color .2s ease;
+  }
+  .cd-btn--gold { background: #9a6c00; color: #fff !important; border: 1px solid #9a6c00; }
+  .cd-btn--gold:hover { background: #7d5800; }
+  .cd-btn--outline { background: #fff; color: #9a6c00 !important; border: 1px solid #9a6c00; }
+  .cd-btn--outline:hover { background: #fbf6ea; }
+  .cd-error { color: #b42318; font-size: 14px; min-height: 0; margin: 0; }
+  @media (max-width: 480px) {
+    .cart-drawer { padding: 0 16px; }
+    .cd-line { grid-template-columns: 72px minmax(0,1fr) auto; gap: 6px 12px; }
+    .cd-line img { width: 72px; height: 60px; }
+    .cd-line__name { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cart-drawer, .cd-overlay { transition: none; }
+  }
+</style>
+
+<div class="cd-overlay" data-cart-close></div>
+<aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cd-title" aria-hidden="true">
+  {% csrf_token %}
+  <div class="cd-header">
+    <h2 class="cd-title" id="cd-title">Cart <small>(<span data-cart-count-text>0 items</span>)</small></h2>
+    <button type="button" class="cd-close" data-cart-close aria-label="Close cart">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+  </div>
+  <div class="cd-body">
+    <p class="cd-error" role="alert" data-cart-error></p>
+    <ul class="cd-lines" data-cart-lines></ul>
+    <div class="cd-empty" data-cart-empty hidden>
+      <p>Your cart is empty</p>
+      <a href="{% url 'store' %}">Continue shopping</a>
+    </div>
+  </div>
+  <div class="cd-footer" data-cart-footer hidden>
+    <div class="cd-total"><span>Estimated total</span><span data-cart-total></span></div>
+    <p class="cd-note">Taxes and shipping are calculated at checkout.</p>
+    <a class="cd-btn cd-btn--gold" href="{% url 'checkout' %}">Checkout</a>
+    <a class="cd-btn cd-btn--outline" href="{% url 'cart' %}">View Cart</a>
+  </div>
+</aside>
+
+<script>
+window.FFLCart = (function () {
+  var root = document.documentElement;
+  var drawer = document.getElementById('cart-drawer');
+  var csrf = drawer.querySelector('[name=csrfmiddlewaretoken]').value;
+  var urls = {
+    data: "{% url 'cart_data' %}",
+    add: "{% url 'add_to_cart' 0 %}",
+    update: "{% url 'update_cart' 0 %}",
+    remove: "{% url 'remove_from_cart' 0 %}"
+  };
+  var state = null;
+  var latest = 0;
+  var lastFocus = null;
+
+  function urlFor(kind, id) { return urls[kind].replace('/0/', '/' + id + '/'); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function showError(msg) {
+    document.querySelectorAll('[data-cart-error]').forEach(function (el) { el.textContent = msg || ''; });
+  }
+
+  function request(url, body) {
+    var id = ++latest;
+    var opts = { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+    if (body) {
+      opts.method = 'POST';
+      opts.headers['X-CSRFToken'] = csrf;
+      opts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+      opts.body = new URLSearchParams(body);
+    }
+    return fetch(url, opts)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) {
+        showError('');
+        if (id === latest) apply(data);   // ignore stale responses from quick repeated clicks
+        return data;
+      })
+      .catch(function (err) {
+        showError('Something went wrong. Please try again.');
+        throw err;
+      });
+  }
+
+  function stepper(item) {
+    var name = esc(item.name);
+    return '<div class="cd-stepper">' +
+      '<button type="button" data-cart-set="' + item.id + '" data-qty="' + (item.quantity - 1) + '"' +
+        (item.quantity <= 1 ? ' disabled' : '') + ' aria-label="Decrease quantity of ' + name + '">&minus;</button>' +
+      '<span aria-label="Quantity">' + item.quantity + '</span>' +
+      '<button type="button" data-cart-set="' + item.id + '" data-qty="' + (item.quantity + 1) + '"' +
+        (item.quantity >= 99 ? ' disabled' : '') + ' aria-label="Increase quantity of ' + name + '">+</button>' +
+      '</div>';
+  }
+  var trash = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+  function removeBtn(item) {
+    return '<button type="button" class="cd-remove icon-btn" data-cart-remove="' + item.id + '" aria-label="Remove ' + esc(item.name) + ' from cart">' + trash + '</button>';
+  }
+
+  function render() {
+    if (!state) return;
+    var count = state.count;
+    document.querySelectorAll('[data-cart-count]').forEach(function (el) {
+      el.textContent = count; el.hidden = count === 0;
+    });
+    document.querySelectorAll('[data-cart-count-text]').forEach(function (el) {
+      el.textContent = count + (count === 1 ? ' item' : ' items');
+    });
+    document.querySelectorAll('[data-cart-total]').forEach(function (el) { el.textContent = state.total_display; });
+    var empty = state.items.length === 0;
+    document.querySelectorAll('[data-cart-empty]').forEach(function (el) { el.hidden = !empty; });
+    document.querySelectorAll('[data-cart-footer], [data-cart-filled]').forEach(function (el) { el.hidden = empty; });
+
+    // Drawer lines
+    drawer.querySelector('[data-cart-lines]').innerHTML = state.items.map(function (item) {
+      return '<li class="cd-line">' +
+        '<a href="' + esc(item.url) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(item.image) + '" alt=""></a>' +
+        '<a class="cd-line__name" href="' + esc(item.url) + '">' + esc(item.name) + '</a>' + removeBtn(item) +
+        stepper(item) +
+        '<span class="cd-line__total">' + esc(item.line_total_display) + '</span>' +
+        '</li>';
+    }).join('');
+
+    // Full cart page lines (only on /cart/)
+    var page = document.querySelector('[data-cart-page-lines]');
+    if (page) {
+      page.innerHTML = state.items.map(function (item) {
+        return '<li class="cart-line">' +
+          '<a href="' + esc(item.url) + '" tabindex="-1" aria-hidden="true"><img src="' + esc(item.image) + '" alt=""></a>' +
+          '<div><a class="cart-line__name" href="' + esc(item.url) + '">' + esc(item.name) + '</a>' +
+          '<div class="cart-line__unit">' + esc(item.price_display) + '</div></div>' +
+          stepper(item) +
+          '<span class="cart-line__total">' + esc(item.line_total_display) + '</span>' +
+          removeBtn(item) +
+          '</li>';
+      }).join('');
+    }
+  }
+
+  function apply(data) {
+    state = data;
+    render();
+    document.dispatchEvent(new CustomEvent('cart:updated', { detail: data }));
+  }
+
+  function open() {
+    lastFocus = document.activeElement;
+    root.classList.add('cart-open');
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.querySelector('.cd-close').focus();
+    if (!state) request(urls.data).catch(function () {});
+  }
+  function close() {
+    root.classList.remove('cart-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-cart-open], [data-cart-close], [data-cart-set], [data-cart-remove]');
+    if (!t) return;
+    if (t.hasAttribute('data-cart-open')) { e.preventDefault(); open(); }
+    else if (t.hasAttribute('data-cart-close')) { close(); }
+    else if (t.hasAttribute('data-cart-set')) {
+      request(urlFor('update', t.dataset.cartSet), { quantity: t.dataset.qty }).catch(function () {});
+    } else if (t.hasAttribute('data-cart-remove')) {
+      request(urlFor('remove', t.dataset.cartRemove), {}).catch(function () {});
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && root.classList.contains('cart-open')) close();
+    if (e.key === 'Tab' && root.classList.contains('cart-open')) {   // keep focus inside the drawer
+      var f = drawer.querySelectorAll('a[href], button:not([disabled])');
+      if (!f.length) return;
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+
+  var initial = document.getElementById('cart-initial');
+  if (initial) apply(JSON.parse(initial.textContent));
+
+  return {
+    open: open,
+    close: close,
+    add: function (id, qty) { return request(urlFor('add', id), { quantity: qty }); },
+    refresh: function () { return request(urls.data); }
+  };
+})();
+</script>
